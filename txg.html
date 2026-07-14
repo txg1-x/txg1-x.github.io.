@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trackxgym</title>
+  <meta name="robots" content="noindex, nofollow">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0a0a0a;
+      --surface: #1a1a1a;
+      --primary: #4caf50;
+      --primary-glow: rgba(76, 175, 80, 0.4);
+      --text: #e0e0e0;
+      --text-secondary: #aaa;
+      --border: #333;
+      --danger: #ff5252;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: var(--text);
+      max-width: 600px;
+      margin: auto;
+      padding: 15px;
+      min-height: 100vh;
+    }
+
+    #login-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 90vh;
+      text-align: center;
+    }
+    #login-screen h2 { color: var(--primary); margin-bottom: 20px; text-shadow: 0 0 10px var(--primary-glow); }
+    #password-input {
+      padding: 12px; width: 100%; max-width: 280px; background: #121212;
+      border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-size: 16px; margin-bottom: 15px; outline: none;
+    }
+    #login-btn {
+      width: 100%; max-width: 280px; padding: 12px; background: var(--primary); color: #000;
+      font-weight: bold; border: none; border-radius: 10px; cursor: pointer; font-size: 16px;
+    }
+    .error-msg { color: var(--danger); margin-top: 10px; font-size: 14px; }
+    #app { display: none; }
+
+    .header { display: flex; justify-content: space-between; align-items: center; margin: 15px 0; }
+    .logo { font-size: 28px; font-weight: 800; color: var(--primary); text-shadow: 0 0 10px var(--primary-glow); letter-spacing: 1px; }
+    .menu-btn { background: none; border: none; font-size: 26px; color: var(--primary); cursor: pointer; padding: 5px 10px; line-height: 1; }
+
+    .tabs { display: flex; gap: 6px; margin-bottom: 20px; background: var(--surface); border-radius: 12px; padding: 4px; flex-wrap: wrap; }
+    .tab-btn { flex: 1 1 auto; padding: 12px 6px; background: transparent; border: none; font-weight: 600; font-size: 14px; color: var(--text-secondary); border-radius: 10px; transition: all 0.2s; cursor: pointer; }
+    .tab-btn.active { background: var(--primary); color: #000; box-shadow: 0 0 10px var(--primary-glow); }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    .card { background: var(--surface); padding: 18px; border-radius: 16px; margin-bottom: 20px; border: 1px solid #222; box-shadow: 0 4px 12px rgba(0,0,0,0.5); }
+    .form input, .form textarea, .form button, .form select {
+      width: 100%; padding: 12px 14px; margin: 6px 0; font-size: 16px; background: #121212;
+      border: 1px solid var(--border); border-radius: 10px; color: var(--text); transition: all 0.2s; outline: none;
+    }
+    .form textarea { resize: vertical; min-height: 50px; }
+    .form input:focus, .form textarea:focus, .form select:focus { border-color: var(--primary); box-shadow: 0 0 6px var(--primary-glow); }
+    .form button { background: var(--primary); color: #000; font-weight: 700; border: none; letter-spacing: 0.5px; cursor: pointer; box-shadow: 0 4px 10px rgba(76,175,80,0.3); margin-top: 10px; }
+    .row { display: flex; gap: 6px; }
+    .row input, .row select { flex: 1; }
+
+    .table-wrapper { background: var(--surface); border-radius: 14px; overflow: hidden; border: 1px solid #222; margin-bottom: 20px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { background: #1e1e1e; color: var(--primary); font-weight: 600; padding: 10px 4px; text-align: center; }
+    td { padding: 10px 4px; text-align: center; border-bottom: 1px solid #2a2a2a; }
+    .action-cell { display: flex; gap: 8px; justify-content: center; align-items: center; }
+    .icon-btn { background: none; border: none; font-size: 18px; cursor: pointer; padding: 4px; }
+    .icon-btn.edit { color: #2196F3; } .icon-btn.note { color: #FFC107; } .icon-btn.del { color: var(--danger); }
+
+    .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: flex; justify-content: center; align-items: center; z-index: 1000; visibility: hidden; opacity: 0; transition: 0.2s; }
+    .modal-overlay.active { visibility: visible; opacity: 1; }
+    .modal { background: var(--surface); border: 1px solid var(--primary); border-radius: 16px; padding: 20px; max-width: 90%; width: 350px; box-shadow: 0 0 15px var(--primary-glow); max-height: 80vh; overflow-y: auto; }
+    .modal h3 { margin-top: 0; margin-bottom: 15px; color: var(--primary); text-align: center; }
+    .modal p { margin: 0 0 15px; color: var(--text); }
+    .modal button { background: var(--primary); color: #000; border: none; padding: 10px; border-radius: 8px; font-weight: bold; width: 100%; cursor: pointer; margin-top: 8px; }
+    .modal button.secondary { background: #2a2a2a; color: var(--text); border: 1px solid var(--border); }
+
+    .menu-list { list-style: none; padding: 0; margin: 0; }
+    .menu-list li { padding: 14px; border-bottom: 1px solid var(--border); font-size: 16px; cursor: pointer; display: flex; align-items: center; gap: 10px; }
+
+    .program-card { background: var(--surface); border-radius: 16px; padding: 16px; margin-bottom: 15px; border: 1px solid #2a2a2a; }
+    .program-card h3 { display: flex; justify-content: space-between; align-items: center; color: var(--text); margin-bottom: 8px; }
+    .program-card ul { list-style: none; margin: 0; }
+    .program-card li { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #2a2a2a; font-size: 14px; }
+    .small-btn { background: none; border: none; color: var(--primary); font-size: 18px; cursor: pointer; padding: 4px 8px; }
+    .small-btn.danger { color: var(--danger); }
+
+    .graph-container { background: var(--surface); border-radius: 16px; padding: 16px; border: 1px solid #2a2a2a; }
+    canvas { width: 100% !important; max-height: 300px; }
+    .metric-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .metric-btn { flex: 1 1 auto; padding: 8px; font-size: 13px; font-weight: 600; border: 1px solid var(--border); background: #121212; color: var(--text); border-radius: 8px; cursor: pointer; text-align: center; }
+    .metric-btn.active { background: var(--primary); color: #000; border-color: var(--primary); }
+    .empty { text-align: center; padding: 30px; color: #888; }
+
+    /* Планы */
+    .plan-list-item { cursor: pointer; padding: 12px; border-bottom: 1px solid #2a2a2a; display: flex; justify-content: space-between; align-items: center; }
+    .plan-list-item:active { background: #2a2a2a; }
+    .plan-detail { max-height: 60vh; overflow-y: auto; }
+    .week-block { margin-bottom: 15px; }
+    .week-title { font-weight: bold; color: var(--primary); margin-bottom: 5px; }
+    .exercise-line { font-size: 14px; padding: 4px 0; }
+  </style>
+</head>
+<body>
+  <div id="login-screen">
+    <h2>🔐 Trackxgym</h2>
+    <input type="password" id="password-input" placeholder="Введите пароль" autofocus>
+    <button id="login-btn" onclick="checkPassword()">Войти</button>
+    <p id="login-error" class="error-msg"></p>
+  </div>
+
+  <div id="app">
+    <div class="header">
+      <span class="logo">Trackxgym</span>
+      <button class="menu-btn" onclick="openMenu()">☰</button>
+    </div>
+
+    <!-- Меню -->
+    <div class="modal-overlay" id="menu-modal">
+      <div class="modal" style="width: 280px;">
+        <h3>Меню</h3>
+        <ul class="menu-list">
+          <li onclick="downloadBackup(); closeMenu();">📥 Скачать данные</li>
+          <li onclick="document.getElementById('upload-input').click(); closeMenu();">📤 Загрузить данные</li>
+          <li onclick="resetAll(); closeMenu();">🗑️ Сбросить всё</li>
+          <li onclick="showAbout(); closeMenu();">ℹ️ О приложении</li>
+        </ul>
+        <input type="file" id="upload-input" accept=".json" onchange="uploadBackup(event)" style="display:none;">
+        <button class="secondary" onclick="closeMenu()">Закрыть</button>
+      </div>
+    </div>
+
+    <!-- О приложении -->
+    <div class="modal-overlay" id="about-modal">
+      <div class="modal">
+        <h3>Trackxgym</h3>
+        <p>Фитнес-дневник с программами, рекордами и графиками.<br>Все данные хранятся локально в браузере.<br>Версия 2.2</p>
+        <button onclick="closeAbout()">ОК</button>
+      </div>
+    </div>
+
+    <!-- Редактирование записи -->
+    <div class="modal-overlay" id="edit-entry-modal">
+      <div class="modal">
+        <h3>Редактировать запись</h3>
+        <input type="text" id="edit-exercise" placeholder="Упражнение">
+        <div class="row">
+          <input type="number" id="edit-sets" placeholder="Подходы" min="1">
+          <input type="number" id="edit-reps" placeholder="Повтор." min="1">
+          <input type="number" id="edit-weight" placeholder="Вес" min="0" step="0.5">
+        </div>
+        <input type="date" id="edit-date">
+        <textarea id="edit-note" placeholder="Заметка"></textarea>
+        <input type="hidden" id="edit-index">
+        <button onclick="saveEditEntry()">💾 Сохранить</button>
+        <button class="secondary" onclick="closeEditEntry()">Отмена</button>
+      </div>
+    </div>
+
+    <!-- Редактирование упражнения в программе -->
+    <div class="modal-overlay" id="edit-prog-ex-modal">
+      <div class="modal">
+        <h3>Редактировать упражнение</h3>
+        <input type="text" id="edit-prog-ex-name" placeholder="Название">
+        <div class="row">
+          <input type="number" id="edit-prog-ex-sets" placeholder="Подходы" min="1">
+          <input type="number" id="edit-prog-ex-reps" placeholder="Повтор." min="1">
+          <input type="number" id="edit-prog-ex-weight" placeholder="Вес" min="0" step="0.5">
+        </div>
+        <input type="hidden" id="edit-prog-ex-pindex">
+        <input type="hidden" id="edit-prog-ex-eindex">
+        <button onclick="saveEditProgramExercise()">💾 Сохранить</button>
+        <button class="secondary" onclick="closeEditProgramExercise()">Отмена</button>
+      </div>
+    </div>
+
+    <!-- Детальный просмотр плана -->
+    <div class="modal-overlay" id="plan-detail-modal">
+      <div class="modal" style="width: 90%; max-width: 500px;">
+        <h3 id="plan-detail-title"></h3>
+        <div class="plan-detail" id="plan-detail-content"></div>
+        <button id="plan-use-btn" onclick="usePlan()">➕ Использовать программу</button>
+        <button class="secondary" onclick="closePlanDetail()">Закрыть</button>
+      </div>
+    </div>
+
+    <!-- Вкладки -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('log')">Дневник</button>
+      <button class="tab-btn" onclick="switchTab('programs')">Программы</button>
+      <button class="tab-btn" onclick="switchTab('plans')">📋 Планы</button>
+      <button class="tab-btn" onclick="switchTab('records')">🏆 Рекорды</button>
+      <button class="tab-btn" onclick="switchTab('graph')">График</button>
+    </div>
+
+    <!-- Дневник -->
+    <div id="tab-log" class="tab-content active">
+      <div class="card form">
+        <select id="program-select" onchange="onProgramChange()">
+          <option value="">Без программы</option>
+        </select>
+        <input type="text" id="exercise" placeholder="Упражнение (жим лёжа...)" autocomplete="off">
+        <div class="row">
+          <input type="number" id="sets" placeholder="Подходы" min="1" value="3">
+          <input type="number" id="reps" placeholder="Повтор." min="1" value="10">
+          <input type="number" id="weight" placeholder="Вес (кг)" min="0" value="20" step="0.5">
+        </div>
+        <input type="date" id="date">
+        <textarea id="note" placeholder="Заметка (необязательно)"></textarea>
+        <button onclick="addEntry()">➕ Добавить подход</button>
+      </div>
+      <div id="log-entries"></div>
+    </div>
+
+    <!-- Программы -->
+    <div id="tab-programs" class="tab-content">
+      <div class="card form">
+        <input type="text" id="program-name" placeholder="Название программы">
+        <button onclick="createProgram()">📁 Создать программу</button>
+      </div>
+      <div id="programs-list"></div>
+    </div>
+
+    <!-- Планы -->
+    <div id="tab-plans" class="tab-content">
+      <div class="card">
+        <input type="text" id="plan-search" placeholder="Поиск программы..." oninput="renderPlans()" style="margin-bottom:10px; background:#121212; border:1px solid var(--border); color:var(--text); padding:10px; border-radius:10px; width:100%;">
+        <div id="plans-list"></div>
+      </div>
+    </div>
+
+    <!-- Рекорды -->
+    <div id="tab-records" class="tab-content">
+      <div id="records-content" class="card"></div>
+    </div>
+
+    <!-- График -->
+    <div id="tab-graph" class="tab-content">
+      <div class="graph-container">
+        <select id="exercise-select" onchange="drawChart()" style="width:100%; background:#121212; color:#e0e0e0; padding:12px; border-radius:10px; border:1px solid #333; margin-bottom:12px;">
+          <option value="">Выбери упражнение</option>
+        </select>
+        <div class="metric-btns">
+          <div class="metric-btn active" data-metric="weight" onclick="setMetric('weight')">Макс. вес</div>
+          <div class="metric-btn" data-metric="tonnage" onclick="setMetric('tonnage')">Тоннаж</div>
+          <div class="metric-btn" data-metric="avgweight" onclick="setMetric('avgweight')">Средний вес</div>
+        </div>
+        <canvas id="progressChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ========== ПАРОЛЬ ==========
+    const ACCESS_PASSWORD = 'txg'; // Новый пароль
+    const SESSION_KEY = 'trackxgym_authenticated';
+
+    function checkPassword() {
+      const input = document.getElementById('password-input').value;
+      const errorEl = document.getElementById('login-error');
+      if (input === ACCESS_PASSWORD) {
+        sessionStorage.setItem(SESSION_KEY, 'true');
+        showApp();
+      } else {
+        errorEl.textContent = 'Неверный пароль';
+      }
+    }
+
+    function showApp() {
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+      populateProgramSelect();
+      populateExerciseSelect();
+      renderLog();
+      renderPrograms();
+      renderPlans();
+    }
+
+    (function() {
+      if (sessionStorage.getItem(SESSION_KEY) === 'true') {
+        showApp();
+      } else {
+        document.getElementById('login-screen').style.display = 'flex';
+        document.getElementById('app').style.display = 'none';
+        document.getElementById('password-input').addEventListener('keypress', function(e) {
+          if (e.key === 'Enter') checkPassword();
+        });
+      }
+    })();
+
+    // ========== ГЕНЕРАТОР ПРЕДУСТАНОВЛЕННЫХ ПРОГРАММ ==========
+    const planTemplates = [
+      { name: 'Push/Pull/Legs', days: [
+        ['Жим штанги лёжа','Жим гантелей сидя','Разведение гантелей','Отжимания на брусьях'],
+        ['Становая тяга','Тяга штанги в наклоне','Подтягивания','Тяга нижнего блока'],
+        ['Приседания со штангой','Жим ногами','Выпады','Сгибания ног']
+      ], baseSets: [3,4,3,3], baseReps: [8,10,12,10] },
+      { name: 'Upper/Lower', days: [
+        ['Жим лёжа','Тяга штанги','Жим гантелей','Подтягивания'],
+        ['Приседания','Становая тяга','Жим ногами','Сгибания ног']
+      ], baseSets: [3,3,3,3], baseReps: [8,8,10,10] },
+      { name: 'Full Body', days: [
+        ['Приседания','Жим лёжа','Тяга штанги','Жим над головой','Скручивания'],
+        ['Становая тяга','Жим ногами','Подтягивания','Разведение гантелей','Планка']
+      ], baseSets: [3,3,3,3,3], baseReps: [8,8,10,12,15] },
+      { name: '5x5 Strength', days: [
+        ['Приседания','Жим лёжа','Тяга штанги'],
+        ['Приседания','Жим над головой','Становая тяга']
+      ], baseSets: [5,5,5], baseReps: [5,5,5] },
+      { name: 'Hypertrophy Push/Pull', days: [
+        ['Жим гантелей на наклонной','Жим Арнольда','Сведения в кроссовере','Отжимания'],
+        ['Тяга верхнего блока','Тяга гантели одной рукой','Пуловер','Гиперэкстензии']
+      ], baseSets: [4,4,3,3], baseReps: [12,12,15,15] },
+      { name: 'Leg Day Special', days: [
+        ['Приседания со штангой','Жим ногами','Выпады с гантелями','Румынская тяга','Сгибания ног']
+      ], baseSets: [5,4,3,3,3], baseReps: [6,10,12,10,12] },
+      { name: 'Chest & Back', days: [
+        ['Жим штанги лёжа','Жим гантелей','Разведение','Пуловер'],
+        ['Подтягивания','Тяга штанги','Тяга нижнего блока','Шраги']
+      ], baseSets: [4,3,3,3], baseReps: [8,10,12,12] },
+      { name: 'Arm Day', days: [
+        ['Подъем штанги на бицепс','Молотковые сгибания','Жим узким хватом','Французский жим']
+      ], baseSets: [4,3,4,3], baseReps: [12,12,10,12] },
+      { name: 'Shoulder Focus', days: [
+        ['Жим штанги стоя','Махи в стороны','Тяга к подбородку','Обратные разведения']
+      ], baseSets: [4,4,3,3], baseReps: [8,12,10,15] },
+      { name: 'Beginner Full Body', days: [
+        ['Приседания с весом тела','Жим гантелей','Тяга нижнего блока','Планка']
+      ], baseSets: [3,3,3,3], baseReps: [12,12,12,30] }
+    ];
+
+    function generatePlans() {
+      const plans = [];
+      const variations = ['3x8-10', '3x10-12', '4x6-8', '3x5', '2x12-15', '4x10', '5x5', '3x15', '4x8', '2x20'];
+      for (let t = 0; t < planTemplates.length; t++) {
+        const tmpl = planTemplates[t];
+        for (let v = 0; v < variations.length; v++) {
+          const variant = variations[v];
+          const [setsStr, repStr] = variant.split('x');
+          const sets = parseInt(setsStr) || 3;
+          const repRange = repStr.split('-').map(Number);
+          const reps = repRange.length > 1 ? repRange[0] : (parseInt(repStr) || 10);
+          const weekCount = 16; // 4 месяца
+          const plan = {
+            name: `${tmpl.name} (${variant})`,
+            weeks: []
+          };
+          for (let w = 0; w < weekCount; w++) {
+            const week = [];
+            tmpl.days.forEach(dayExercises => {
+              const day = dayExercises.map(ex => ({
+                name: ex,
+                sets: sets,
+                reps: reps + (w % 2 === 0 ? 0 : 2) // вариация повторений по неделям
+              }));
+              week.push(day);
+            });
+            plan.weeks.push(week);
+          }
+          plans.push(plan);
+        }
+      }
+      return plans;
+    }
+
+    const presetPlans = generatePlans(); // 10 * 10 = 100 планов
+    let currentPlan = null;
+
+    // ========== РАБОТА С ПЛАНАМИ ==========
+    function renderPlans() {
+      const container = document.getElementById('plans-list');
+      const search = document.getElementById('plan-search').value.toLowerCase();
+      const filtered = presetPlans.filter(p => p.name.toLowerCase().includes(search));
+      let html = '';
+      filtered.forEach((plan) => {
+        const realIndex = presetPlans.indexOf(plan);
+        html += `<div class="plan-list-item" onclick="openPlanDetail(${realIndex})">
+          <span>${escHtml(plan.name)}</span>
+          <span style="color:var(--primary);">➔</span>
+        </div>`;
+      });
+      container.innerHTML = html || '<div class="empty">Ничего не найдено</div>';
+    }
+
+    function openPlanDetail(index) {
+      currentPlan = presetPlans[index];
+      document.getElementById('plan-detail-title').textContent = currentPlan.name;
+      const content = document.getElementById('plan-detail-content');
+      let html = '';
+      currentPlan.weeks.forEach((week, wi) => {
+        html += `<div class="week-block"><div class="week-title">Неделя ${wi+1}</div>`;
+        week.forEach((day, di) => {
+          const exercises = day.map(e => `${e.name} (${e.sets}x${e.reps})`).join(', ');
+          html += `<div class="exercise-line">День ${di+1}: ${exercises}</div>`;
+        });
+        html += '</div>';
+      });
+      content.innerHTML = html;
+      document.getElementById('plan-detail-modal').classList.add('active');
+    }
+
+    function closePlanDetail() {
+      document.getElementById('plan-detail-modal').classList.remove('active');
+      currentPlan = null;
+    }
+
+    function usePlan() {
+      if (!currentPlan) return;
+      const prog = {
+        name: currentPlan.name,
+        exercises: []
+      };
+      // Берём первую неделю как список упражнений
+      if (currentPlan.weeks.length > 0 && currentPlan.weeks[0].length > 0) {
+        currentPlan.weeks[0].forEach(day => {
+          day.forEach(ex => {
+            prog.exercises.push({
+              name: ex.name,
+              sets: ex.sets,
+              reps: ex.reps,
+              weight: 20
+            });
+          });
+        });
+      }
+      programs.push(prog);
+      savePrograms();
+      closePlanDetail();
+      alert('Программа добавлена в раздел «Программы»');
+      switchTab('programs');
+    }
+
+    function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+    // ========== Хранилище ==========
+    const STORAGE_LOG = 'workout_log_v2';
+    const STORAGE_PROGRAMS = 'workout_programs';
+    let logEntries = JSON.parse(localStorage.getItem(STORAGE_LOG)) || [];
+    let programs = JSON.parse(localStorage.getItem(STORAGE_PROGRAMS)) || [];
+    let currentMetric = 'weight';
+    let currentProgramIndex = 0;
+    let selectedProgramName = '';
+
+    document.getElementById('date').valueAsDate = new Date();
+
+    function openMenu() { document.getElementById('menu-modal').classList.add('active'); }
+    function closeMenu() { document.getElementById('menu-modal').classList.remove('active'); }
+    function showAbout() { document.getElementById('about-modal').classList.add('active'); }
+    function closeAbout() { document.getElementById('about-modal').classList.remove('active'); }
+
+    function resetAll() {
+      if (confirm('Точно удалить ВСЕ данные? Это действие необратимо.')) {
+        localStorage.clear();
+        logEntries = [];
+        programs = [];
+        saveLog(); savePrograms();
+        alert('Данные сброшены.');
+      }
+    }
+
+    function downloadBackup() {
+      const data = { logEntries, programs, exportedAt: new Date().toISOString() };
+      const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'trackxgym_backup.json';
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a); URL.revokeObjectURL(url);
+    }
+
+    function uploadBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (!data.logEntries || !data.programs) throw new Error('Формат');
+          if (!confirm('Заменить все текущие данные загруженными?')) return;
+          logEntries = data.logEntries;
+          programs = data.programs;
+          saveLog(); savePrograms();
+          alert('✅ Данные восстановлены!');
+        } catch (err) { alert('Ошибка чтения файла.'); }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+      document.getElementById('tab-' + tab).classList.add('active');
+      const btn = document.querySelector(`.tab-btn[onclick="switchTab('${tab}')"]`);
+      if (btn) btn.classList.add('active');
+      if (tab === 'programs') renderPrograms();
+      if (tab === 'records') renderRecords();
+      if (tab === 'graph') { populateExerciseSelect(); drawChart(); }
+      if (tab === 'log') { populateProgramSelect(); renderLog(); }
+      if (tab === 'plans') renderPlans();
+    }
+
+    function onProgramChange() {
+      selectedProgramName = document.getElementById('program-select').value;
+      currentProgramIndex = 0;
+      if (selectedProgramName) {
+        loadProgramToForm();
+      } else {
+        document.getElementById('exercise').value = '';
+        document.getElementById('sets').value = 3;
+        document.getElementById('reps').value = 10;
+        document.getElementById('weight').value = 20;
+      }
+    }
+
+    function loadProgramToForm() {
+      const program = programs.find(p => p.name === selectedProgramName);
+      if (!program || program.exercises.length === 0) return;
+      const ex = program.exercises[currentProgramIndex];
+      document.getElementById('exercise').value = ex.name;
+      document.getElementById('sets').value = ex.sets;
+      document.getElementById('reps').value = ex.reps;
+      document.getElementById('weight').value = ex.weight;
+    }
+
+    function advanceProgramIndex() {
+      const program = programs.find(p => p.name === selectedProgramName);
+      if (!program || program.exercises.length === 0) return;
+      currentProgramIndex = (currentProgramIndex + 1) % program.exercises.length;
+      loadProgramToForm();
+    }
+
+    function saveLog() {
+      localStorage.setItem(STORAGE_LOG, JSON.stringify(logEntries));
+      renderLog();
+      populateExerciseSelect();
+    }
+
+    function addEntry() {
+      const exercise = document.getElementById('exercise').value.trim();
+      const sets = parseInt(document.getElementById('sets').value) || 0;
+      const reps = parseInt(document.getElementById('reps').value) || 0;
+      const weight = parseFloat(document.getElementById('weight').value) || 0;
+      const date = document.getElementById('date').value;
+      const program = document.getElementById('program-select').value;
+      const note = document.getElementById('note').value.trim();
+      if (!exercise || sets <= 0 || reps <= 0) {
+        alert('Заполни упражнение, подходы и повторения');
+        return;
+      }
+      logEntries.push({ date, exercise, sets, reps, weight, program: program || '', note });
+      saveLog();
+      if (program) advanceProgramIndex();
+      else document.getElementById('exercise').value = '';
+      document.getElementById('note').value = '';
+    }
+
+    function deleteLogEntry(index) {
+      if (confirm('Удалить эту запись?')) {
+        logEntries.splice(index, 1);
+        saveLog();
+      }
+    }
+
+    function editLogEntry(index) {
+      const entry = logEntries[index];
+      document.getElementById('edit-index').value = index;
+      document.getElementById('edit-exercise').value = entry.exercise;
+      document.getElementById('edit-sets').value = entry.sets;
+      document.getElementById('edit-reps').value = entry.reps;
+      document.getElementById('edit-weight').value = entry.weight;
+      document.getElementById('edit-date').value = entry.date;
+      document.getElementById('edit-note').value = entry.note || '';
+      document.getElementById('edit-entry-modal').classList.add('active');
+    }
+
+    function saveEditEntry() {
+      const index = parseInt(document.getElementById('edit-index').value);
+      if (isNaN(index)) return;
+      logEntries[index].exercise = document.getElementById('edit-exercise').value.trim();
+      logEntries[index].sets = parseInt(document.getElementById('edit-sets').value) || 0;
+      logEntries[index].reps = parseInt(document.getElementById('edit-reps').value) || 0;
+      logEntries[index].weight = parseFloat(document.getElementById('edit-weight').value) || 0;
+      logEntries[index].date = document.getElementById('edit-date').value;
+      logEntries[index].note = document.getElementById('edit-note').value.trim();
+      saveLog();
+      closeEditEntry();
+    }
+
+    function closeEditEntry() { document.getElementById('edit-entry-modal').classList.remove('active'); }
+
+    function showNote(index) {
+      const note = logEntries[index].note;
+      if (note) alert(note);
+    }
+
+    function renderLog() {
+      const container = document.getElementById('log-entries');
+      if (logEntries.length === 0) {
+        container.innerHTML = '<div class="empty">Нет записей</div>';
+        return;
+      }
+      const sorted = [...logEntries].reverse();
+      let html = '<div class="table-wrapper"><table><thead><tr><th>Дата</th><th>Упражнение</th><th>Подх.</th><th>Повт.</th><th>Вес</th><th></th></tr></thead><tbody>';
+      sorted.forEach((e, i) => {
+        const origIdx = logEntries.length - 1 - i;
+        const noteIcon = e.note ? `<span class="icon-btn note" onclick="showNote(${origIdx})">💬</span>` : '';
+        html += `<tr>
+          <td>${e.date}</td>
+          <td>${escHtml(e.exercise)}${e.program ? ' <small style="color:#888;">('+escHtml(e.program)+')</small>' : ''}</td>
+          <td>${e.sets}</td>
+          <td>${e.reps}</td>
+          <td>${e.weight} кг</td>
+          <td><div class="action-cell">${noteIcon}<span class="icon-btn edit" onclick="editLogEntry(${origIdx})">✏️</span><span class="icon-btn del" onclick="deleteLogEntry(${origIdx})">🗑️</span></div></td>
+        </tr>`;
+      });
+      html += '</tbody></table></div>';
+      container.innerHTML = html;
+    }
+
+    function populateProgramSelect() {
+      const sel = document.getElementById('program-select');
+      sel.innerHTML = '<option value="">Без программы</option>';
+      programs.forEach(p => sel.innerHTML += `<option value="${escHtml(p.name)}">${escHtml(p.name)}</option>`);
+      if (selectedProgramName && programs.some(p => p.name === selectedProgramName)) {
+        sel.value = selectedProgramName;
+      } else {
+        selectedProgramName = '';
+        currentProgramIndex = 0;
+      }
+    }
+
+    function savePrograms() {
+      localStorage.setItem(STORAGE_PROGRAMS, JSON.stringify(programs));
+      renderPrograms();
+      populateProgramSelect();
+    }
+
+    function createProgram() {
+      const name = document.getElementById('program-name').value.trim();
+      if (!name) return alert('Введи название');
+      if (programs.find(p => p.name === name)) return alert('Такая программа уже есть');
+      programs.push({ name, exercises: [] });
+      document.getElementById('program-name').value = '';
+      savePrograms();
+    }
+
+    function deleteProgram(index) {
+      if (!confirm('Удалить программу?')) return;
+      programs.splice(index, 1);
+      savePrograms();
+    }
+
+    function renameProgram(index) {
+      const newName = prompt('Новое название:', programs[index].name);
+      if (newName && newName.trim() !== '') {
+        programs[index].name = newName.trim();
+        savePrograms();
+      }
+    }
+
+    function addExerciseToProgram(pIndex) {
+      const exName = prompt('Название упражнения:');
+      if (!exName) return;
+      const sets = prompt('Подходы:', '3');
+      const reps = prompt('Повторения:', '10');
+      const weight = prompt('Вес (кг):', '20');
+      if (!exName || !sets || !reps || !weight) return;
+      programs[pIndex].exercises.push({
+        name: exName.trim(),
+        sets: parseInt(sets),
+        reps: parseInt(reps),
+        weight: parseFloat(weight)
+      });
+      savePrograms();
+    }
+
+    function deleteExerciseFromProgram(pIndex, eIndex) {
+      if (!confirm('Удалить упражнение из программы?')) return;
+      programs[pIndex].exercises.splice(eIndex, 1);
+      savePrograms();
+    }
+
+    function editProgramExercise(pIndex, eIndex) {
+      const ex = programs[pIndex].exercises[eIndex];
+      document.getElementById('edit-prog-ex-pindex').value = pIndex;
+      document.getElementById('edit-prog-ex-eindex').value = eIndex;
+      document.getElementById('edit-prog-ex-name').value = ex.name;
+      document.getElementById('edit-prog-ex-sets').value = ex.sets;
+      document.getElementById('edit-prog-ex-reps').value = ex.reps;
+      document.getElementById('edit-prog-ex-weight').value = ex.weight;
+      document.getElementById('edit-prog-ex-modal').classList.add('active');
+    }
+
+    function saveEditProgramExercise() {
+      const pIndex = parseInt(document.getElementById('edit-prog-ex-pindex').value);
+      const eIndex = parseInt(document.getElementById('edit-prog-ex-eindex').value);
+      const ex = programs[pIndex].exercises[eIndex];
+      ex.name = document.getElementById('edit-prog-ex-name').value.trim();
+      ex.sets = parseInt(document.getElementById('edit-prog-ex-sets').value) || 0;
+      ex.reps = parseInt(document.getElementById('edit-prog-ex-reps').value) || 0;
+      ex.weight = parseFloat(document.getElementById('edit-prog-ex-weight').value) || 0;
+      savePrograms();
+      closeEditProgramExercise();
+    }
+
+    function closeEditProgramExercise() { document.getElementById('edit-prog-ex-modal').classList.remove('active'); }
+
+    function renderPrograms() {
+      const container = document.getElementById('programs-list');
+      if (programs.length === 0) {
+        container.innerHTML = '<div class="empty">Нет программ</div>';
+        return;
+      }
+      let html = '';
+      programs.forEach((p, i) => {
+        html += `<div class="program-card">
+          <h3>
+            <span onclick="renameProgram(${i})" style="cursor:pointer;">${escHtml(p.name)} ✎</span>
+            <span>
+              <button class="small-btn" onclick="addExerciseToProgram(${i})">➕</button>
+              <button class="small-btn danger" onclick="deleteProgram(${i})">🗑</button>
+            </span>
+          </h3><ul>`;
+        p.exercises.forEach((ex, j) => {
+          html += `<li>
+            <span style="cursor:pointer;" onclick="editProgramExercise(${i},${j})">${escHtml(ex.name)} (${ex.sets}x${ex.reps} ${ex.weight}кг) ✎</span>
+            <button class="small-btn danger" onclick="deleteExerciseFromProgram(${i},${j})">✕</button>
+          </li>`;
+        });
+        html += '</ul></div>';
+      });
+      container.innerHTML = html;
+    }
+
+    function renderRecords() {
+      const container = document.getElementById('records-content');
+      if (logEntries.length === 0) {
+        container.innerHTML = '<div class="empty">Нет записей для рекордов</div>';
+        return;
+      }
+      const map = new Map();
+      logEntries.forEach(e => {
+        if (!map.has(e.exercise)) map.set(e.exercise, { maxWeight: 0, reps: 0, date: '' });
+        const rec = map.get(e.exercise);
+        if (e.weight > rec.maxWeight) {
+          rec.maxWeight = e.weight;
+          rec.reps = e.reps;
+          rec.date = e.date;
+        } else if (e.weight === rec.maxWeight && e.reps > rec.reps) {
+          rec.reps = e.reps;
+          rec.date = e.date;
+        }
+      });
+      const records = [...map.entries()].sort((a,b) => a[0].localeCompare(b[0]));
+      let html = '<table><thead><tr><th>Упражнение</th><th>Рекордный вес</th><th>Повторений</th><th>Дата</th></tr></thead><tbody>';
+      records.forEach(([ex, r]) => {
+        html += `<tr><td>${escHtml(ex)}</td><td>${r.maxWeight} кг</td><td>${r.reps}</td><td>${r.date}</td></tr>`;
+      });
+      html += '</tbody></table>';
+      container.innerHTML = html;
+    }
+
+    let chartInstance = null;
+    function setMetric(metric) {
+      currentMetric = metric;
+      document.querySelectorAll('.metric-btn').forEach(b => b.classList.remove('active'));
+      document.querySelector(`.metric-btn[data-metric="${metric}"]`).classList.add('active');
+      drawChart();
+    }
+
+    function populateExerciseSelect() {
+      const sel = document.getElementById('exercise-select');
+      const exercises = [...new Set(logEntries.map(e => e.exercise))].sort();
+      sel.innerHTML = '<option value="">Выбери упражнение</option>';
+      exercises.forEach(ex => sel.innerHTML += `<option value="${escHtml(ex)}">${escHtml(ex)}</option>`);
+    }
+
+    function drawChart() {
+      const exercise = document.getElementById('exercise-select').value;
+      const ctx = document.getElementById('progressChart').getContext('2d');
+      if (chartInstance) chartInstance.destroy();
+      if (!exercise) return;
+
+      const filtered = logEntries.filter(e => e.exercise === exercise).sort((a,b) => a.date.localeCompare(b.date));
+      if (filtered.length === 0) return;
+
+      const dateMap = new Map();
+      filtered.forEach(e => {
+        if (!dateMap.has(e.date)) dateMap.set(e.date, []);
+        dateMap.get(e.date).push(e);
+      });
+
+      const dates = [...dateMap.keys()].sort();
+      let data = [];
+      let label = '';
+      if (currentMetric === 'weight') {
+        label = 'Макс. вес (кг)';
+        dates.forEach(date => data.push(Math.max(...dateMap.get(date).map(e => e.weight))));
+      } else if (currentMetric === 'tonnage') {
+        label = 'Тоннаж (кг)';
+        dates.forEach(date => data.push(dateMap.get(date).reduce((s, e) => s + e.sets * e.reps * e.weight, 0)));
+      } else if (currentMetric === 'avgweight') {
+        label = 'Средний вес (кг)';
+        dates.forEach(date => {
+          const entries = dateMap.get(date);
+          data.push(+(entries.reduce((s, e) => s + e.weight, 0) / entries.length).toFixed(1));
+        });
+      }
+
+      Chart.defaults.color = '#aaa';
+      Chart.defaults.borderColor = '#333';
+      chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: dates,
+          datasets: [{
+            label: label,
+            data: data,
+            borderColor: '#4caf50',
+            backgroundColor: 'rgba(76,175,80,0.15)',
+            fill: true,
+            tension: 0.2,
+            pointBackgroundColor: '#4caf50',
+            pointBorderColor: '#000'
+          }]
+        },
+        options: {
+          responsive: true,
+          scales: {
+            y: { beginAtZero: false, title: { display: true, text: label, color: '#aaa' }, grid: { color: '#2a2a2a' } },
+            x: { title: { display: true, text: 'Дата', color: '#aaa' }, grid: { color: '#2a2a2a' } }
+          }
+        }
+      });
+    }
+
+    // Инициализация вызывается после входа через showApp()
+  </script>
+</body>
+</html>
